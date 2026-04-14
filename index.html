@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>프로젝트 GIF 생성기</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI','Apple SD Gothic Neo','Malgun Gothic',sans-serif;background:#f0f2f5;color:#1a1a2e;line-height:1.5}
+
+/* 헤더 */
+.header{text-align:center;padding:32px 20px 24px}
+.header h1{font-size:22px;font-weight:800;color:#1a1a2e;margin-bottom:4px}
+.header p{font-size:13px;color:#999}
+
+/* 편집 영역 */
+.editor{max-width:720px;margin:0 auto;padding:0 16px}
+.card{background:#fff;border-radius:14px;padding:20px;box-shadow:0 1px 8px rgba(0,0,0,0.05);margin-bottom:16px}
+.card-title{font-size:14px;font-weight:700;color:#333;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+
+/* 프로젝트명 */
+.project-input{width:100%;padding:11px 14px;border:1.5px solid #e0e0e0;border-radius:10px;font-size:15px;font-weight:600;transition:border-color 0.2s;background:#fafbfc}
+.project-input:focus{outline:none;border-color:#4a6cf7;background:#fff}
+
+/* 드롭존 */
+.dropzone{border:2px dashed #d0d0d0;border-radius:12px;padding:28px 16px;text-align:center;cursor:pointer;transition:all 0.25s;background:#fafbfc}
+.dropzone:hover,.dropzone.dragover{border-color:#4a6cf7;background:#eef1ff}
+.dz-icon{font-size:32px;margin-bottom:6px}
+.dz-text{font-size:13px;color:#888}
+.dz-sub{font-size:11px;color:#bbb;margin-top:3px}
+
+/* 사진 리스트 */
+.photo-list{min-height:20px}
+.photo-item{display:flex;align-items:center;gap:10px;padding:10px;background:#f8f9fa;border-radius:10px;margin-bottom:6px;cursor:grab;transition:all 0.2s;border:1.5px solid transparent}
+.photo-item:hover{background:#eef1ff;border-color:#d8dfff}
+.photo-item.dragging{opacity:0.3}
+.photo-item.drag-over{border-color:#4a6cf7;background:#e8edff}
+.photo-grip{color:#ccc;font-size:14px;cursor:grab;user-select:none;padding:0 2px}
+.photo-num{font-size:11px;font-weight:800;color:#4a6cf7;min-width:18px;text-align:center}
+.photo-thumb{width:56px;height:42px;object-fit:cover;border-radius:6px;flex-shrink:0}
+.photo-info{flex:1;min-width:0}
+.photo-step-input{width:100%;padding:5px 8px;border:1px solid #e0e0e0;border-radius:6px;font-size:13px;transition:border-color 0.2s}
+.photo-step-input:focus{outline:none;border-color:#4a6cf7}
+.photo-remove{background:none;border:none;color:#ccc;cursor:pointer;font-size:18px;padding:4px 6px;transition:color 0.2s;border-radius:6px}
+.photo-remove:hover{color:#e74c3c;background:#ffeaea}
+.photo-empty{text-align:center;padding:20px;color:#ccc;font-size:13px}
+.btn-add-photo{width:100%;padding:10px;border:1.5px dashed #d0d0d0;border-radius:10px;background:none;cursor:pointer;font-size:13px;color:#999;transition:all 0.2s;margin-top:6px}
+.btn-add-photo:hover{border-color:#4a6cf7;color:#4a6cf7;background:#f5f7ff}
+
+/* 슬라이더 */
+.slider-row{display:flex;align-items:center;gap:12px}
+.slider-label{font-size:13px;font-weight:600;color:#555;min-width:90px}
+.slider-input{flex:1;accent-color:#4a6cf7;height:6px}
+.slider-val{font-size:14px;font-weight:700;color:#4a6cf7;min-width:40px;text-align:right}
+
+/* 해상도 선택 */
+.res-group{display:flex;gap:8px;margin-top:6px}
+.res-btn{flex:1;padding:8px;border:1.5px solid #e0e0e0;border-radius:8px;background:#fafbfc;cursor:pointer;text-align:center;font-size:12px;font-weight:600;color:#666;transition:all 0.2s}
+.res-btn:hover{border-color:#4a6cf7;color:#4a6cf7}
+.res-btn.active{border-color:#4a6cf7;background:#4a6cf7;color:#fff}
+
+/* 새로 만들기 */
+.btn-reset{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border:1.5px solid #e0e0e0;border-radius:8px;background:#fff;cursor:pointer;font-size:12px;color:#999;transition:all 0.2s;margin-top:8px}
+.btn-reset:hover{border-color:#e74c3c;color:#e74c3c}
+
+/* 구분선 */
+.divider{height:1px;background:#eee;margin:24px 0}
+
+/* ===== 미리보기 영역 ===== */
+.preview-section{max-width:1100px;margin:0 auto;padding:20px 16px 40px}
+.preview-section-title{font-size:16px;font-weight:700;color:#333;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between}
+.btn-edit-scroll{padding:6px 14px;border:1.5px solid #e0e0e0;border-radius:8px;background:#fff;cursor:pointer;font-size:12px;color:#888;transition:all 0.2s}
+.btn-edit-scroll:hover{border-color:#4a6cf7;color:#4a6cf7}
+
+.preview-box{background:#000;border-radius:16px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,0.12)}
+.preview-canvas-wrap{position:relative;width:100%;aspect-ratio:16/9;background:#111;overflow:hidden}
+
+/* 미리보기 내부 */
+.pv-img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1.2s ease-in-out;z-index:1}
+.pv-img.active{opacity:1;z-index:2}
+
+.pv-overlay-top{position:absolute;top:0;left:0;right:0;padding:16px 24px;background:linear-gradient(180deg,rgba(0,0,0,0.55) 0%,transparent 100%);z-index:10;pointer-events:none}
+.pv-title{font-size:17px;font-weight:700;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,0.3)}
+
+.pv-overlay-bottom{position:absolute;bottom:0;left:0;right:0;padding:14px 24px 18px;background:linear-gradient(0deg,rgba(0,0,0,0.6) 0%,transparent 100%);z-index:10;pointer-events:none}
+.pv-step{font-size:15px;font-weight:700;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,0.3);margin-bottom:8px}
+.pv-dots{display:flex;gap:6px}
+.pv-dot{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,0.3);transition:all 0.4s}
+.pv-dot.active{background:#fff;transform:scale(1.3)}
+
+.pv-empty{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;color:rgba(255,255,255,0.25);z-index:5}
+.pv-empty-icon{font-size:48px;margin-bottom:10px}
+.pv-empty-text{font-size:14px}
+
+/* 컨트롤 */
+.preview-controls{display:flex;align-items:center;justify-content:center;gap:10px;padding:14px;background:#111}
+.ctrl-btn{width:38px;height:38px;border-radius:50%;border:1.5px solid rgba(255,255,255,0.15);background:transparent;color:rgba(255,255,255,0.6);cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;transition:all 0.2s}
+.ctrl-btn:hover{border-color:rgba(255,255,255,0.4);color:#fff}
+.ctrl-btn.playing{background:#e74c3c;border-color:#e74c3c;color:#fff}
+
+/* 다운로드 영역 */
+.download-section{display:flex;gap:10px;padding:16px;background:#0a0a0a;border-radius:0 0 16px 16px}
+.btn-download{flex:1;padding:13px;border:none;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;transition:all 0.2s;display:flex;align-items:center;justify-content:center;gap:8px}
+.btn-download:disabled{opacity:0.3;cursor:not-allowed}
+.btn-gif{background:#4a6cf7;color:#fff}
+.btn-gif:hover:not(:disabled){background:#3a5ce5}
+.btn-mp4{background:rgba(255,255,255,0.1);color:#fff;border:1.5px solid rgba(255,255,255,0.15)}
+.btn-mp4:hover:not(:disabled){background:rgba(255,255,255,0.15)}
+
+.download-status{text-align:center;padding:8px;font-size:12px;color:#888;background:#0a0a0a}
+.download-status.working{color:#4a6cf7}
+
+/* 숨김 */
+.hidden{display:none}
+
+/* 반응형 */
+@media(max-width:600px){
+  .header h1{font-size:18px}
+  .pv-title{font-size:14px}
+  .pv-step{font-size:13px}
+  .download-section{flex-direction:column}
+}
+</style>
+</head>
+<body>
+
+<!-- 헤더 -->
+<div class="header">
+  <h1>프로젝트 GIF 생성기</h1>
+  <p>시공 단계별 사진 → 프레젠테이션용 GIF</p>
+</div>
+
+<!-- 편집 영역 -->
+<div class="editor" id="editorArea">
+
+  <!-- 프로젝트명 -->
+  <div class="card">
+    <div class="card-title">📋 프로젝트명</div>
+    <input type="text" class="project-input" id="projectName" placeholder="예: OO지구 도시개발사업" value="">
+  </div>
+
+  <!-- 사진 업로드 -->
+  <div class="card">
+    <div class="card-title">📷 사진 업로드</div>
+    <div class="dropzone" id="dropzone">
+      <div class="dz-icon">📁</div>
+      <div class="dz-text">사진을 여기에 드래그하거나 클릭해서 업로드</div>
+      <div class="dz-sub">JPG, PNG / 같은 앵글로 촬영하면 전환이 자연스럽습니다</div>
+    </div>
+    <input type="file" id="fileInput" multiple accept="image/*" class="hidden">
+
+    <div class="photo-list" id="photoList">
+      <div class="photo-empty" id="photoEmpty">아직 추가된 사진이 없습니다</div>
+    </div>
+    <button class="btn-add-photo" id="btnAddPhoto">+ 사진 추가</button>
+  </div>
+
+  <!-- 설정 -->
+  <div class="card">
+    <div class="card-title">⚙️ 설정</div>
+    <div class="slider-row">
+      <span class="slider-label">머무름 시간</span>
+      <input type="range" class="slider-input" id="holdTime" min="2" max="8" step="0.5" value="4">
+      <span class="slider-val" id="holdVal">4초</span>
+    </div>
+    <div style="margin-top:16px">
+      <span class="slider-label" style="display:block;margin-bottom:8px">출력 해상도</span>
+      <div class="res-group">
+        <button class="res-btn" data-w="1280" data-h="720">1280×720<br><span style="font-weight:400;font-size:10px;color:inherit;opacity:0.7">고화질</span></button>
+        <button class="res-btn active" data-w="960" data-h="540">960×540<br><span style="font-weight:400;font-size:10px;color:inherit;opacity:0.7">권장</span></button>
+        <button class="res-btn" data-w="854" data-h="480">854×480<br><span style="font-weight:400;font-size:10px;color:inherit;opacity:0.7">가벼움</span></button>
+      </div>
+    </div>
+    <div style="display:flex;justify-content:flex-end">
+      <button class="btn-reset" id="btnReset">🔄 새로 만들기</button>
+    </div>
+  </div>
+</div>
+
+<!-- 미리보기 영역 -->
+<div class="preview-section">
+  <div class="preview-section-title">
+    <span>미리보기</span>
+    <button class="btn-edit-scroll" id="btnScrollEdit">▲ 편집으로 이동</button>
+  </div>
+
+  <div class="preview-box">
+    <div class="preview-canvas-wrap" id="previewCanvas">
+      <div class="pv-overlay-top">
+        <div class="pv-title" id="pvTitle">프로젝트명을 입력하세요</div>
+      </div>
+
+      <div class="pv-empty" id="pvEmpty">
+        <div class="pv-empty-icon">🏗️</div>
+        <div class="pv-empty-text">사진을 추가하면 미리보기가 시작됩니다</div>
+      </div>
+
+      <div class="pv-overlay-bottom" id="pvBottom" style="display:none">
+        <div class="pv-step" id="pvStep"></div>
+        <div class="pv-dots" id="pvDots"></div>
+      </div>
+    </div>
+
+    <div class="preview-controls">
+      <button class="ctrl-btn" id="btnPrev" title="이전">◀</button>
+      <button class="ctrl-btn" id="btnPlayPause" title="재생">▶</button>
+      <button class="ctrl-btn" id="btnNext" title="다음">▶</button>
+    </div>
+
+    <div class="download-section">
+      <button class="btn-download btn-gif" id="btnGif" disabled>GIF 다운로드</button>
+      <button class="btn-download btn-mp4" id="btnMp4" disabled>MP4 다운로드</button>
+    </div>
+    <div class="download-status" id="dlStatus"></div>
+  </div>
+</div>
+
+<!-- gif.js -->
+<script src="https://cdn.jsdelivr.net/npm/gif.js@0.2.0/dist/gif.js"></script>
+
+<script>
+(function(){
+  'use strict';
+
+  // ─── 상태 ───
+  let photos = [];
+  let currentIndex = 0;
+  let isPlaying = false;
+  let playTimeoutId = null;
+  let outputW = 960, outputH = 540;
+
+  // ─── DOM ───
+  const $=id=>document.getElementById(id);
+  const dropzone=$('dropzone'), fileInput=$('fileInput'), photoList=$('photoList');
+  const photoEmpty=$('photoEmpty'), btnAddPhoto=$('btnAddPhoto');
+  const projectName=$('projectName'), holdTime=$('holdTime'), holdVal=$('holdVal');
+  const previewCanvas=$('previewCanvas'), pvTitle=$('pvTitle'), pvEmpty=$('pvEmpty');
+  const pvBottom=$('pvBottom'), pvStep=$('pvStep'), pvDots=$('pvDots');
+  const btnPrev=$('btnPrev'), btnNext=$('btnNext'), btnPlayPause=$('btnPlayPause');
+  const btnGif=$('btnGif'), btnMp4=$('btnMp4'), dlStatus=$('dlStatus');
+  const btnReset=$('btnReset'), btnScrollEdit=$('btnScrollEdit');
+
+  // ─── 이미지 리사이즈 (최대 1920x1080) ───
+  function resizeImage(file){
+    return new Promise(resolve=>{
+      const img=new Image();
+      img.onload=()=>{
+        const MAX_W=1920, MAX_H=1080;
+        let w=img.width, h=img.height;
+        if(w>MAX_W||h>MAX_H){
+          const r=Math.min(MAX_W/w, MAX_H/h);
+          w=Math.round(w*r); h=Math.round(h*r);
+        }
+        const c=document.createElement('canvas');
+        c.width=w; c.height=h;
+        c.getContext('2d').drawImage(img,0,0,w,h);
+        c.toBlob(blob=>{
+          resolve(URL.createObjectURL(blob));
+        },'image/jpeg',0.9);
+      };
+      img.src=URL.createObjectURL(file);
+    });
+  }
+
+  // ─── 파일 추가 ───
+  async function addFiles(files){
+    for(const file of files){
+      if(!file.type.startsWith('image/'))continue;
+      const url=await resizeImage(file);
+      const idx=photos.length;
+      photos.push({url, stepName:`단계 ${idx+1}`});
+    }
+    renderList();
+    renderPreviewImages();
+    updateUI();
+    if(photos.length>0) showFrame(0);
+  }
+
+  // ─── 사진 리스트 렌더 ───
+  function renderList(){
+    photoList.querySelectorAll('.photo-item').forEach(el=>el.remove());
+    photoEmpty.style.display=photos.length?'none':'';
+
+    photos.forEach((p,i)=>{
+      const div=document.createElement('div');
+      div.className='photo-item';
+      div.draggable=true;
+      div.dataset.index=i;
+      div.innerHTML=`
+        <span class="photo-grip">⠿</span>
+        <span class="photo-num">${i+1}</span>
+        <img src="${p.url}" class="photo-thumb" alt="">
+        <div class="photo-info">
+          <input class="photo-step-input" type="text" value="${p.stepName}" placeholder="단계명 입력" data-idx="${i}">
+        </div>
+        <button class="photo-remove" data-idx="${i}" title="삭제">✕</button>
+      `;
+      photoList.insertBefore(div, btnAddPhoto.nextSibling?null:null);
+      photoList.appendChild(div);
+
+      // 단계명 수정
+      div.querySelector('.photo-step-input').addEventListener('input',e=>{
+        const idx=parseInt(e.target.dataset.idx);
+        photos[idx].stepName=e.target.value;
+        if(currentIndex===idx) updateCaption();
+      });
+
+      // 삭제
+      div.querySelector('.photo-remove').addEventListener('click',e=>{
+        const idx=parseInt(e.target.dataset.idx);
+        photos.splice(idx,1);
+        if(currentIndex>=photos.length) currentIndex=Math.max(0,photos.length-1);
+        renderList();
+        renderPreviewImages();
+        updateUI();
+        if(photos.length>0) showFrame(currentIndex);
+      });
+
+      // 드래그 정렬
+      div.addEventListener('dragstart',e=>{
+        div.classList.add('dragging');
+        e.dataTransfer.effectAllowed='move';
+        e.dataTransfer.setData('text/plain',String(i));
+      });
+      div.addEventListener('dragend',()=>div.classList.remove('dragging'));
+      div.addEventListener('dragover',e=>{
+        e.preventDefault();
+        e.dataTransfer.dropEffect='move';
+        div.classList.add('drag-over');
+      });
+      div.addEventListener('dragleave',()=>div.classList.remove('drag-over'));
+      div.addEventListener('drop',e=>{
+        e.preventDefault();
+        div.classList.remove('drag-over');
+        const from=parseInt(e.dataTransfer.getData('text/plain'));
+        const to=i;
+        if(from===to)return;
+        const[item]=photos.splice(from,1);
+        photos.splice(to,0,item);
+        renderList();
+        renderPreviewImages();
+        updateUI();
+        showFrame(currentIndex);
+      });
+    });
+  }
+
+  // ─── 미리보기 이미지 렌더 ───
+  function renderPreviewImages(){
+    previewCanvas.querySelectorAll('.pv-img').forEach(el=>el.remove());
+    if(!photos.length){
+      pvEmpty.style.display='';
+      pvBottom.style.display='none';
+      return;
+    }
+    pvEmpty.style.display='none';
+    pvBottom.style.display='';
+
+    photos.forEach((p,i)=>{
+      const img=document.createElement('img');
+      img.className='pv-img';
+      img.src=p.url;
+      img.dataset.index=i;
+      img.alt='';
+      previewCanvas.insertBefore(img, previewCanvas.querySelector('.pv-overlay-bottom'));
+    });
+
+    // 도트
+    pvDots.innerHTML='';
+    photos.forEach((_,i)=>{
+      const dot=document.createElement('div');
+      dot.className='pv-dot';
+      dot.addEventListener('click',()=>{stopPlay();showFrame(i);});
+      pvDots.appendChild(dot);
+    });
+  }
+
+  // ─── 프레임 표시 ───
+  function showFrame(index){
+    if(!photos.length)return;
+    currentIndex=index;
+    previewCanvas.querySelectorAll('.pv-img').forEach((img,i)=>{
+      img.classList.toggle('active',i===index);
+    });
+    updateCaption();
+    pvDots.querySelectorAll('.pv-dot').forEach((dot,i)=>{
+      dot.classList.toggle('active',i===index);
+    });
+  }
+
+  function updateCaption(){
+    if(!photos.length)return;
+    pvStep.textContent=`STEP ${currentIndex+1}/${photos.length}  :  ${photos[currentIndex].stepName}`;
+  }
+
+  // ─── UI 상태 업데이트 ───
+  function updateUI(){
+    const has=photos.length>=2;
+    btnGif.disabled=!has;
+    btnMp4.disabled=!has;
+  }
+
+  // ─── 재생 ───
+  function startPlay(){
+    if(photos.length<2)return;
+    isPlaying=true;
+    btnPlayPause.textContent='⏸';
+    btnPlayPause.classList.add('playing');
+    showFrame(0);
+    scheduleNext();
+  }
+
+  function stopPlay(){
+    isPlaying=false;
+    clearTimeout(playTimeoutId);
+    btnPlayPause.textContent='▶';
+    btnPlayPause.classList.remove('playing');
+  }
+
+  function scheduleNext(){
+    if(!isPlaying)return;
+    const holdMs=parseFloat(holdTime.value)*1000;
+    const fadeMs=1200;
+    const isLast=currentIndex===photos.length-1;
+    const extra=isLast?1500:0;
+
+    playTimeoutId=setTimeout(()=>{
+      if(!isPlaying)return;
+      const next=(currentIndex+1)%photos.length;
+      showFrame(next);
+      setTimeout(scheduleNext,fadeMs);
+    },holdMs+extra);
+  }
+
+  // ─── 이벤트 바인딩 ───
+
+  // 드롭존
+  dropzone.addEventListener('click',()=>fileInput.click());
+  dropzone.addEventListener('dragover',e=>{e.preventDefault();dropzone.classList.add('dragover');});
+  dropzone.addEventListener('dragleave',()=>dropzone.classList.remove('dragover'));
+  dropzone.addEventListener('drop',e=>{e.preventDefault();dropzone.classList.remove('dragover');addFiles(e.dataTransfer.files);});
+  fileInput.addEventListener('change',e=>{addFiles(e.target.files);fileInput.value='';});
+  btnAddPhoto.addEventListener('click',()=>fileInput.click());
+
+  // 프로젝트명
+  projectName.addEventListener('input',e=>{
+    pvTitle.textContent=e.target.value||'프로젝트명을 입력하세요';
+  });
+
+  // 슬라이더
+  holdTime.addEventListener('input',e=>holdVal.textContent=e.target.value+'초');
+
+  // 해상도
+  document.querySelectorAll('.res-btn').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      document.querySelectorAll('.res-btn').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      outputW=parseInt(btn.dataset.w);
+      outputH=parseInt(btn.dataset.h);
+    });
+  });
+
+  // 미리보기 컨트롤
+  btnPrev.addEventListener('click',()=>{
+    stopPlay();
+    if(!photos.length)return;
+    showFrame((currentIndex-1+photos.length)%photos.length);
+  });
+  btnNext.addEventListener('click',()=>{
+    stopPlay();
+    if(!photos.length)return;
+    showFrame((currentIndex+1)%photos.length);
+  });
+  btnPlayPause.addEventListener('click',()=>{
+    if(isPlaying){stopPlay();}else{startPlay();}
+  });
+
+  // 스크롤 버튼
+  btnScrollEdit.addEventListener('click',()=>{
+    $('editorArea').scrollIntoView({behavior:'smooth'});
+  });
+
+  // 새로 만들기
+  btnReset.addEventListener('click',()=>{
+    if(photos.length>0 && !confirm('모든 내용을 초기화할까요?'))return;
+    photos.forEach(p=>URL.revokeObjectURL(p.url));
+    photos=[];
+    currentIndex=0;
+    stopPlay();
+    projectName.value='';
+    pvTitle.textContent='프로젝트명을 입력하세요';
+    holdTime.value=4;
+    holdVal.textContent='4초';
+    renderList();
+    renderPreviewImages();
+    updateUI();
+    dlStatus.textContent='';
+    dlStatus.className='download-status';
+  });
+
+  // ─── GIF 생성 ───
+  btnGif.addEventListener('click', async()=>{
+    if(photos.length<2)return;
+    btnGif.disabled=true;
+    btnMp4.disabled=true;
+    dlStatus.className='download-status working';
+    dlStatus.textContent='GIF 생성 중... 잠시만 기다려주세요 (10~30초 소요)';
+
+    try{
+      const W=outputW, H=outputH;
+      const holdSec=parseFloat(holdTime.value);
+      const fadeSec=1.2;
+      const fps=15;
+      const holdF=Math.round(holdSec*fps);
+      const fadeF=Math.round(fadeSec*fps);
+      const lastExtraF=Math.round(1.5*fps);
+      const delay=Math.round(1000/fps);
+
+      const canvas=document.createElement('canvas');
+      canvas.width=W; canvas.height=H;
+      const ctx=canvas.getContext('2d');
+
+      // 이미지 로드
+      const images=await Promise.all(photos.map(p=>new Promise((res,rej)=>{
+        const img=new Image();
+        img.onload=()=>res(img);
+        img.onerror=rej;
+        img.src=p.url;
+      })));
+
+      const gif=new GIF({
+        workers:2, quality:10, width:W, height:H,
+        workerScript:'https://cdn.jsdelivr.net/npm/gif.js@0.2.0/dist/gif.worker.js'
+      });
+
+      function drawCover(ctx,img,x,y,w,h){
+        const r=Math.max(w/img.width,h/img.height);
+        const nw=img.width*r, nh=img.height*r;
+        ctx.drawImage(img, x+(w-nw)/2, y+(h-nh)/2, nw, nh);
+      }
+
+      function roundRect(ctx,x,y,w,h,r){
+        if(w<=0)return;
+        ctx.beginPath();
+        ctx.moveTo(x+r,y);ctx.lineTo(x+w-r,y);ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+        ctx.lineTo(x+w,y+h-r);ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+        ctx.lineTo(x+r,y+h);ctx.quadraticCurveTo(x,y+h,x,y+h-r);
+        ctx.lineTo(x,y+r);ctx.quadraticCurveTo(x,y,x+r,y);
+        ctx.closePath();ctx.fill();
+      }
+
+      function drawComposite(imgA,imgB,alpha,stepIdx){
+        ctx.clearRect(0,0,W,H);
+        ctx.fillStyle='#111';
+        ctx.fillRect(0,0,W,H);
+
+        if(imgA&&alpha<1){ctx.globalAlpha=1-alpha;drawCover(ctx,imgA,0,0,W,H);}
+        if(imgB&&alpha>0){ctx.globalAlpha=alpha;drawCover(ctx,imgB,0,0,W,H);}
+        ctx.globalAlpha=1;
+
+        // 상단 그라데이션
+        const tg=ctx.createLinearGradient(0,0,0,H*0.12);
+        tg.addColorStop(0,'rgba(0,0,0,0.55)');tg.addColorStop(1,'rgba(0,0,0,0)');
+        ctx.fillStyle=tg;ctx.fillRect(0,0,W,H*0.12);
+
+        // 프로젝트명
+        const titleSize=Math.round(W*0.018);
+        ctx.fillStyle='#fff';
+        ctx.font=`bold ${titleSize}px "Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif`;
+        ctx.textAlign='left';ctx.textBaseline='top';
+        ctx.fillText(projectName.value||'프로젝트명',W*0.025,H*0.03);
+
+        // 하단 그라데이션
+        const bg=ctx.createLinearGradient(0,H,0,H*0.82);
+        bg.addColorStop(0,'rgba(0,0,0,0.6)');bg.addColorStop(1,'rgba(0,0,0,0)');
+        ctx.fillStyle=bg;ctx.fillRect(0,H*0.82,W,H*0.18);
+
+        // STEP 캡션
+        const stepSize=Math.round(W*0.016);
+        ctx.fillStyle='#fff';
+        ctx.font=`bold ${stepSize}px "Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif`;
+        ctx.textBaseline='bottom';
+        ctx.fillText(`STEP ${stepIdx+1}/${photos.length}  :  ${photos[stepIdx].stepName}`,W*0.025,H*0.93);
+
+        // 도트
+        const dotR=Math.round(W*0.004);
+        const dotGap=dotR*3;
+        const dotsW=photos.length*(dotR*2)+(photos.length-1)*dotGap;
+        const dotStartX=W*0.025;
+        const dotY=H*0.96;
+        photos.forEach((_,di)=>{
+          const cx=dotStartX+di*(dotR*2+dotGap)+dotR;
+          ctx.beginPath();
+          ctx.arc(cx,dotY,dotR,0,Math.PI*2);
+          ctx.fillStyle=di===stepIdx?'#ffffff':'rgba(255,255,255,0.3)';
+          ctx.fill();
+        });
+
+        ctx.textBaseline='alphabetic';
+      }
+
+      // 프레임 생성
+      for(let i=0;i<photos.length;i++){
+        const extra=(i===photos.length-1)?lastExtraF:0;
+        for(let f=0;f<holdF+extra;f++){
+          drawComposite(images[i],null,0,i);
+          gif.addFrame(ctx,{copy:true,delay});
+        }
+        if(photos.length>1){
+          const ni=(i+1)%photos.length;
+          for(let f=0;f<fadeF;f++){
+            drawComposite(images[i],images[ni],f/fadeF,ni);
+            gif.addFrame(ctx,{copy:true,delay});
+          }
+        }
+      }
+
+      gif.on('progress',p=>{
+        dlStatus.textContent=`GIF 생성 중... ${Math.round(p*100)}%`;
+      });
+
+      gif.on('finished',blob=>{
+        const sizeMB=(blob.size/1024/1024).toFixed(1);
+        dlStatus.className='download-status';
+        dlStatus.textContent=`GIF 생성 완료! (${sizeMB}MB)`;
+        const a=document.createElement('a');
+        a.href=URL.createObjectURL(blob);
+        a.download=(projectName.value||'project').replace(/[^a-zA-Z0-9가-힣_-]/g,'_')+'_progress.gif';
+        a.click();
+        btnGif.disabled=false;
+        btnMp4.disabled=false;
+      });
+
+      gif.render();
+    }catch(err){
+      dlStatus.className='download-status';
+      dlStatus.textContent='오류가 발생했습니다: '+err.message;
+      btnGif.disabled=false;
+      btnMp4.disabled=false;
+    }
+  });
+
+  // ─── MP4 생성 ───
+  btnMp4.addEventListener('click', async()=>{
+    if(photos.length<2)return;
+    btnGif.disabled=true;
+    btnMp4.disabled=true;
+    dlStatus.className='download-status working';
+    dlStatus.textContent='MP4 생성 중...';
+
+    try{
+      const W=outputW, H=outputH;
+      const holdSec=parseFloat(holdTime.value);
+      const fadeSec=1.2;
+      const fps=30;
+      const lastExtraSec=1.5;
+
+      const canvas=document.createElement('canvas');
+      canvas.width=W; canvas.height=H;
+      const ctx=canvas.getContext('2d');
+
+      const images=await Promise.all(photos.map(p=>new Promise((res,rej)=>{
+        const img=new Image();
+        img.onload=()=>res(img);
+        img.onerror=rej;
+        img.src=p.url;
+      })));
+
+      function drawCover(ctx,img,x,y,w,h){
+        const r=Math.max(w/img.width,h/img.height);
+        const nw=img.width*r, nh=img.height*r;
+        ctx.drawImage(img, x+(w-nw)/2, y+(h-nh)/2, nw, nh);
+      }
+
+      function drawComposite(imgA,imgB,alpha,stepIdx){
+        ctx.clearRect(0,0,W,H);
+        ctx.fillStyle='#111';ctx.fillRect(0,0,W,H);
+        if(imgA&&alpha<1){ctx.globalAlpha=1-alpha;drawCover(ctx,imgA,0,0,W,H);}
+        if(imgB&&alpha>0){ctx.globalAlpha=alpha;drawCover(ctx,imgB,0,0,W,H);}
+        ctx.globalAlpha=1;
+        const tg=ctx.createLinearGradient(0,0,0,H*0.12);
+        tg.addColorStop(0,'rgba(0,0,0,0.55)');tg.addColorStop(1,'rgba(0,0,0,0)');
+        ctx.fillStyle=tg;ctx.fillRect(0,0,W,H*0.12);
+        const titleSize=Math.round(W*0.018);
+        ctx.fillStyle='#fff';
+        ctx.font=`bold ${titleSize}px "Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif`;
+        ctx.textAlign='left';ctx.textBaseline='top';
+        ctx.fillText(projectName.value||'프로젝트명',W*0.025,H*0.03);
+        const bg=ctx.createLinearGradient(0,H,0,H*0.82);
+        bg.addColorStop(0,'rgba(0,0,0,0.6)');bg.addColorStop(1,'rgba(0,0,0,0)');
+        ctx.fillStyle=bg;ctx.fillRect(0,H*0.82,W,H*0.18);
+        const stepSize=Math.round(W*0.016);
+        ctx.fillStyle='#fff';
+        ctx.font=`bold ${stepSize}px "Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif`;
+        ctx.textBaseline='bottom';
+        ctx.fillText(`STEP ${stepIdx+1}/${photos.length}  :  ${photos[stepIdx].stepName}`,W*0.025,H*0.93);
+        const dotR=Math.round(W*0.004);
+        const dotGap=dotR*3;
+        const dotStartX=W*0.025;
+        const dotY=H*0.96;
+        photos.forEach((_,di)=>{
+          const cx=dotStartX+di*(dotR*2+dotGap)+dotR;
+          ctx.beginPath();ctx.arc(cx,dotY,dotR,0,Math.PI*2);
+          ctx.fillStyle=di===stepIdx?'#ffffff':'rgba(255,255,255,0.3)';
+          ctx.fill();
+        });
+        ctx.textBaseline='alphabetic';
+      }
+
+      // MediaRecorder 방식
+      const stream=canvas.captureStream(fps);
+      const chunks=[];
+      const mimeType=MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
+        ?'video/webm;codecs=vp9'
+        :'video/webm';
+      const recorder=new MediaRecorder(stream,{mimeType,videoBitsPerSecond:5000000});
+      recorder.ondataavailable=e=>{if(e.data.size>0)chunks.push(e.data);};
+
+      const done=new Promise(resolve=>{recorder.onstop=resolve;});
+      recorder.start();
+
+      // 프레임별 렌더링
+      const frameDelay=1000/fps;
+      for(let i=0;i<photos.length;i++){
+        const holdFrames=Math.round(holdSec*fps);
+        const fadeFrames=Math.round(fadeSec*fps);
+        const extraFrames=(i===photos.length-1)?Math.round(lastExtraSec*fps):0;
+
+        for(let f=0;f<holdFrames+extraFrames;f++){
+          drawComposite(images[i],null,0,i);
+          await new Promise(r=>setTimeout(r,frameDelay));
+        }
+        if(photos.length>1&&i<photos.length-1){
+          const ni=i+1;
+          for(let f=0;f<fadeFrames;f++){
+            drawComposite(images[i],images[ni],f/fadeFrames,ni);
+            await new Promise(r=>setTimeout(r,frameDelay));
+          }
+        }
+      }
+
+      recorder.stop();
+      await done;
+
+      const blob=new Blob(chunks,{type:mimeType});
+      const sizeMB=(blob.size/1024/1024).toFixed(1);
+      dlStatus.className='download-status';
+      dlStatus.textContent=`MP4 생성 완료! (${sizeMB}MB)`;
+      const a=document.createElement('a');
+      a.href=URL.createObjectURL(blob);
+      a.download=(projectName.value||'project').replace(/[^a-zA-Z0-9가-힣_-]/g,'_')+'_progress.webm';
+      a.click();
+      btnGif.disabled=false;
+      btnMp4.disabled=false;
+    }catch(err){
+      dlStatus.className='download-status';
+      dlStatus.textContent='오류가 발생했습니다: '+err.message;
+      btnGif.disabled=false;
+      btnMp4.disabled=false;
+    }
+  });
+
+})();
+</script>
+</body>
+</html>
